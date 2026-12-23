@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loglight — Live</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: dark light;
+    --surface-0: #111110; --surface-1: #1a1a19; --surface-2: #242422; --border: #34342f;
+    --text-1: #ffffff; --text-2: #c3c2b7; --text-3: #9d9c92;
+    --pass: #9d9c92; --match: #fab219; --incident: #f07878; --good: #3fc13f;
+    --accent: #6aa6ee; --accent-fill: #1f66bd; --radius: 10px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --surface-0: #fbfbf9; --surface-1: #ffffff; --surface-2: #f0efea; --border: #d9d8d0;
+      --text-1: #0b0b0b; --text-2: #52514e; --text-3: #6b6a63;
+      --pass: #6b6a63; --match: #9a6200; --incident: #c22f2f; --good: #0a7a0a;
+      --accent: #1f66bd; --accent-fill: #1f66bd;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--surface-0); color: var(--text-1);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding: 20px; }
+  .wrap { max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  header h1 { font-size: 19px; font-weight: 700; }
+  header p { color: var(--text-2); font-size: 13px; }
+  a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .state { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-2); }
+  .state i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+  .state.live i { background: var(--good); }
+  .state.bad i { background: var(--incident); }
+  .controls { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; font-weight: 600; min-height: 40px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+    background: var(--surface-1); color: var(--text-1); border: 1px solid var(--border); }
+  button:hover { border-color: var(--text-3); }
+  button[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .tile .k { font-size: 12px; color: var(--text-2); }
+  .tile .v { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .tile .n { font-size: 12px; color: var(--text-2); }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px;
+    display: flex; flex-wrap: wrap; align-items: flex-start; }
+  .colhead { height: 30px; font-size: 11px; letter-spacing: .08em; font-weight: 650; color: var(--text-2); text-transform: uppercase; }
+  #sources { flex: 1 1 220px; min-width: 0; }
+  #srclist { display: flex; flex-direction: column; justify-content: space-around; }
+  #inclist { display: flex; flex-direction: column; gap: 8px; }
+  .src { height: 40px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px;
+    border-left: 3px solid var(--border); }
+  .src.hot { border-left-color: var(--incident); background: color-mix(in srgb, var(--incident) 10%, transparent); }
+  .src .nm { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src .rt { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-2); white-space: nowrap; }
+  #stream { flex: 999 1 420px; min-width: 0; }
+  #stream .colhead { display: flex; justify-content: space-between; padding: 0 10px; }
+  canvas { display: block; width: 100%; }
+  #side { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding-left: 6px; }
+  .card { border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--surface-0); }
+  .card.crit { border-color: var(--incident); }
+  .card .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .sev { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px;
+    border: 1px solid var(--border); color: var(--text-2); }
+  .sev.critical, .sev.high { color: var(--incident); border-color: var(--incident); }
+  .sev.medium { color: var(--match); border-color: var(--match); }
+  .mono { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-2); }
+  .card .t { margin-top: 8px; font-weight: 600; }
+  .chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--incident); color: var(--incident); }
+  .det > span:first-child { white-space: nowrap; }
+  .det { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; padding: 7px 2px; border-top: 1px solid var(--border); font-size: 13px; }
+  .det:first-child { border-top: 0; }
+  .empty { color: var(--text-2); font-size: 13px; padding: 6px 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: var(--text-2); justify-content: space-between; }
+  .legend span span { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 10px; border-top: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); border-top: 0; }
+  td.m { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  #tablebox { overflow-x: auto; width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Live</h1>
+      <p>A sample of events as they arrive, and what the detection rules do with them. <a href="/">← Dashboard</a></p>
+    </div>
+    <span class="state" id="state" role="status"><i></i><span id="statetext">Connecting</span></span>
+    <div class="controls">
+      <button id="btable" aria-pressed="false">Table</button>
+      <button id="bonly" aria-pressed="false">Detections only</button>
+      <button id="bpause" aria-pressed="false">Pause</button>
+    </div>
+  </header>
+
+  <div class="tiles">
+    <div class="tile"><div class="k">Events, last minute</div><div class="v" id="tev">0</div><div class="n" id="tsample">Every event is drawn</div></div>
+    <div class="tile"><div class="k">Detections, last minute</div><div class="v" id="tdet">0</div><div class="n">Seven detectors, plus other Hexward tools</div></div>
+    <div class="tile"><div class="k">Active incidents, last 30 minutes</div><div class="v" id="tinc">0</div><div class="n"><a href="/">Open them on the dashboard</a></div></div>
+    <div class="tile"><div class="k">Sources with events, last minute</div><div class="v" id="tsrc">0</div><div class="n" id="tsrcn">&nbsp;</div></div>
+  </div>
+
+  <div class="panel" id="panel">
+    <div id="sources">
+      <div class="colhead">Sources</div>
+      <div id="srclist"><div class="empty">No events in the last minute. Add a source on the <a href="/">dashboard</a>.</div></div>
+    </div>
+    <div id="stream">
+      <div class="colhead"><span>Event stream</span><span>Detection rules</span></div>
+      <canvas id="cv" role="img" aria-label="Animated stream. Each dot is one sampled event travelling from its source to the detection rules; an event that matches a rule stops at that rule and is highlighted. The Table button shows the same events as text."></canvas>
+    </div>
+    <div id="side">
+      <div class="colhead">Incidents</div>
+      <div id="inclist"><div class="empty">No incident since this page opened.</div></div>
+      <div class="colhead" style="margin-top:6px">Recent detections</div>
+      <div id="detlist"><div class="empty">No detection since this page opened.</div></div>
+    </div>
+  </div>
+
+  <div class="panel" id="tablepanel" hidden>
+    <div id="tablebox">
+      <table>
+        <caption style="text-align:left;padding:0 10px 8px;color:var(--text-2);font-size:13px">Last 50 messages, newest first. Updated once a second.</caption>
+        <thead><tr><th>Time</th><th>Type</th><th>Source</th><th>Address</th><th>Port</th><th>Detail</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="6" class="empty">Nothing yet.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div>
+      <span><span style="border-radius:50%;background:var(--pass)"></span>Reached the rules, no match</span>&nbsp;&nbsp;
+      <span><span style="border-radius:50%;background:var(--match)"></span>Matched a rule</span>&nbsp;&nbsp;
+      <span><span style="background:var(--incident)"></span>Part of an incident</span>
+    </div>
+    <div>Addresses and ports only. Log text, user names and evidence stay on the dashboard.</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const RULES = [
+  ["scan", "Port and host scan"], ["brute_force", "Brute force"], ["auth_spike", "Auth-failure spike"],
+  ["exfil", "Abnormal egress"], ["beacon", "Beaconing"], ["new_admin", "New privileged account"],
+  ["new_service", "New listening service"], ["sentinel_finding", "Finding from another tool"]
+];
+const STAGE = { scan: "Scan", brute_force: "Brute force", success: "Successful login", auth_spike: "Auth-failure spike",
+  exfil: "Abnormal egress", beacon: "Beaconing", new_admin: "New privileged account", new_service: "New listening service",
+  sentinel_finding: "Finding from another tool" };
+const ROW = 40, MAXROWS = 12, $ = (id) => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+let paused = false, only = false, table = mq.matches, W = 0, H = 0, colors = {};
+let rows = [], rowOf = new Map(), parts = [], heat = RULES.map(() => 0), hot = new Map();
+let log = [], incs = [], dets = [], skew = 0, errs = 0, last = 0, raf = 0, es = null;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function fmt(n) { return Number(n).toLocaleString("en-US"); }
+function clock(t) { return new Date(t).toLocaleTimeString("en-GB", { hour12: false }); }
+function ruleName(r) { const f = RULES.find((x) => x[0] === r); return f ? f[1] : r; }
+function readColors() {
+  const s = getComputedStyle(document.documentElement), g = (n) => s.getPropertyValue(n).trim();
+  colors = { pass: g("--pass"), match: g("--match"), inc: g("--incident"), line: g("--border"), text: g("--text-2"), strong: g("--text-1") };
+}
+function fit() {
+  const d = window.devicePixelRatio || 1;
+  H = Math.max(RULES.length * 44, Math.max(rows.length, 1) * ROW);
+  cv.style.height = H + "px"; $("srclist").style.minHeight = rows.length && $("stream").offsetTop === $("sources").offsetTop ? H + "px" : "";
+  W = cv.clientWidth; cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  draw();
+}
+function setState(kind, text) { $("state").className = "state " + kind; $("statetext").textContent = text; }
+
+function onStats(s) {
+  skew = Date.now() - s.now;
+  $("tev").textContent = fmt(s.per_min);
+  $("tdet").textContent = fmt(s.det_per_min);
+  $("tsample").textContent = s.sampled_1_in > 1 ? "Drawing 1 in " + fmt(s.sampled_1_in) + " (up to " + s.cap + " a second)" : "Every event is drawn";
+  const names = Object.keys(s.sources).filter((n) => s.sources[n] > 0).sort((a, b) => s.sources[b] - s.sources[a] || a.localeCompare(b));
+  $("tsrc").textContent = fmt(names.length);
+  const shown = names.slice(0, MAXROWS), rest = names.length - shown.length;
+  $("tsrcn").textContent = rest > 0 ? "Showing the " + MAXROWS + " busiest" : "\u00a0";
+  // Keep existing rows where they are so dots do not jump; append new ones.
+  const keep = rows.filter((n) => shown.includes(n)), add = shown.filter((n) => !keep.includes(n));
+  const next = keep.concat(add), changed = next.length !== rows.length || next.some((n, i) => n !== rows[i]);
+  rows = next; rowOf = new Map(rows.map((n, i) => [n, i]));
+  const list = $("srclist"); list.textContent = "";
+  if (!rows.length) {
+    const e = el("div", "empty", "No events in the last minute. Add a source on the ");
+    const a = el("a", "", "dashboard"); a.href = "/"; e.appendChild(a); e.appendChild(document.createTextNode(".")); list.appendChild(e);
+  }
+  const now = Date.now();
+  for (const n of rows) {
+    const r = el("div", "src" + ((hot.get(n) || 0) > now ? " hot" : ""));
+    r.appendChild(el("span", "nm", n)); r.appendChild(el("span", "rt", fmt(s.sources[n]) + "/min")); list.appendChild(r);
+  }
+  if (changed) fit();
+}
+function fresh(m) { return Date.now() - skew - m.t < 5000; }
+function rowYi(i) { return (i + 0.5) * (H / Math.max(rows.length, 1)); }
+function rowY(src) { return rowYi(rowOf.has(src) ? rowOf.get(src) : Math.max(0, rows.length - 1)); }
+function spawn(src, kind, gate) {
+  if (paused || table || mq.matches || document.hidden) return;
+  if (parts.length > 400) parts.shift();
+  parts.push({ y0: rowY(src) + (Math.random() - 0.5) * 12, kind, gate, t: 0, t2: 0, hold: 0, v: 0.55 + Math.random() * 0.3 });
+}
+function push(row) { log.unshift(row); if (log.length > 50) log.pop(); }
+function onEv(m) {
+  if (paused) return;
+  push([m.t, "Event", m.src, m.ip || "", m.port || "", [m.kind, m.auth && "auth " + m.auth, m.action].filter(Boolean).join(", ")]);
+  if (fresh(m)) spawn(m.src, 0, -1);
+}
+function onDet(m) {
+  if (paused) return;
+  const gi = RULES.findIndex((x) => x[0] === m.rule);
+  push([m.t, "Detection", m.src, m.actor, "", ruleName(m.rule) + " (" + m.sev + ")"]);
+  dets.unshift(m); if (dets.length > 6) dets.pop();
+  if (fresh(m) && gi >= 0) { spawn(m.src, 1, gi); heat[gi] = 1; }
+  renderSide();
+}
+function onInc(m) {
+  if (paused) return;
+  push([m.t, "Incident", m.src, m.actor, "", m.stages.map((s) => STAGE[s] || s).join(" → ") + " (" + m.sev + ")"]);
+  incs = incs.filter((x) => x.actor !== m.actor); incs.unshift(m); if (incs.length > 4) incs.pop();
+  if (fresh(m)) { spawn(m.src, 2, -1); hot.set(m.src, Date.now() + 15000); }
+  renderSide(); loadIncidents();
+}
+function renderSide() {
+  const il = $("inclist"); il.textContent = "";
+  if (!incs.length) il.appendChild(el("div", "empty", "No incident since this page opened."));
+  for (const m of incs) {
+    const c = el("div", "card" + (m.sev === "critical" ? " crit" : "")), top = el("div", "top");
+    top.appendChild(el("span", "sev " + m.sev, m.sev)); top.appendChild(el("span", "mono", m.actor)); c.appendChild(top);
+    c.appendChild(el("div", "t", m.stages.length > 1 ? m.stages.length + " linked events from one actor" : "Escalated finding"));
+    const ch = el("div", "chips"); for (const s of m.stages) ch.appendChild(el("span", "chip", STAGE[s] || s)); c.appendChild(ch);
+    c.appendChild(el("div", "mono", "via " + m.src + " at " + clock(m.t)));
+    il.appendChild(c);
+  }
+  const dl = $("detlist"); dl.textContent = "";
+  if (!dets.length) dl.appendChild(el("div", "empty", "No detection since this page opened."));
+  for (const m of dets) {
+    const r = el("div", "det"), a = el("span", "", ruleName(m.rule) + " ");
+    a.appendChild(el("span", "sev " + m.sev, m.sev)); r.appendChild(a); r.appendChild(el("span", "mono", m.actor + " · " + clock(m.t))); dl.appendChild(r);
+  }
+}
+function renderTable() {
+  if (!table) return;
+  const tb = $("tbody"); tb.textContent = "";
+  if (!log.length) { const tr = el("tr"), td = el("td", "empty", "Nothing yet."); td.colSpan = 6; tr.appendChild(td); tb.appendChild(tr); return; }
+  for (const r of log) {
+    const tr = el("tr");
+    tr.appendChild(el("td", "m", clock(r[0]))); tr.appendChild(el("td", "", r[1])); tr.appendChild(el("td", "m", r[2]));
+    tr.appendChild(el("td", "m", r[3])); tr.appendChild(el("td", "m", String(r[4]))); tr.appendChild(el("td", "", r[5])); tb.appendChild(tr);
+  }
+}
+async function loadIncidents() {
+  try {
+    const r = await fetch("/api/loglight/incidents"); if (!r.ok) return;
+    const j = await r.json(); $("tinc").textContent = fmt((j.incidents || []).filter((x) => x.incident).length);
+  } catch (e) { /* the tile keeps its last value */ }
+}
+
+function gy(i) { return (i + 0.5) * (H / RULES.length); }
+function draw() {
+  if (!W) return;
+  const gx = Math.max(110, W - 190);
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = colors.line; ctx.lineWidth = 1; ctx.globalAlpha = 0.6;
+  for (let i = 0; i < rows.length; i++) { const y = rowYi(i); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(gx - 10, y); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.font = "500 12px -apple-system, 'Segoe UI', Roboto, Arial, sans-serif"; ctx.textBaseline = "middle";
+  for (let i = 0; i < RULES.length; i++) {
+    const y = gy(i);
+    ctx.fillStyle = colors.line; ctx.fillRect(gx - 3, y - 16, 6, 32);
+    if (heat[i] > 0) { ctx.globalAlpha = heat[i]; ctx.fillStyle = colors.match; ctx.fillRect(gx - 3, y - 16, 6, 32); ctx.globalAlpha = 1; }
+    ctx.fillStyle = heat[i] > 0.3 ? colors.strong : colors.text; ctx.fillText(RULES[i][1], gx + 12, y);
+  }
+  const col = [colors.pass, colors.match, colors.inc];
+  for (const p of parts) {
+    if (only && p.kind === 0) continue;
+    let x, y = p.y0, a = 1;
+    if (p.gate >= 0) { const e = p.t * p.t * (3 - 2 * p.t); x = p.t * (gx - 6); y = p.y0 + (gy(p.gate) - p.y0) * e; a = 1 - p.hold / 1.2; }
+    else if (p.kind === 0) { x = p.t * (gx - 8); a = p.t > 0.85 ? (1 - p.t) / 0.15 : 1; }
+    else if (p.t < 1) x = p.t * gx; else { x = gx + p.t2 * (W - gx); a = 1 - p.t2; }
+    const r = p.kind === 0 ? 2.6 : 3.8, k = col[p.kind];
+    ctx.globalAlpha = (p.kind === 0 ? 0.8 : 1) * Math.max(0, a); ctx.strokeStyle = k; ctx.fillStyle = k; ctx.lineWidth = p.kind === 0 ? 1 : 1.6;
+    ctx.beginPath(); ctx.moveTo(Math.max(0, x - (p.kind === 0 ? 14 : 26)), y); ctx.lineTo(x, y); ctx.stroke();
+    if (p.kind === 2) ctx.fillRect(x - r, y - r, r * 2, r * 2); else { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); }
+    if (p.gate >= 0 && p.t >= 1) { ctx.globalAlpha = Math.max(0, a) * 0.6; ctx.beginPath(); ctx.arc(x, y, 4 + p.hold * 18, 0, 6.2832); ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function frame(ts) {
+  raf = requestAnimationFrame(frame);
+  const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; last = ts;
+  if (paused) return;
+  for (const p of parts) {
+    if (p.t < 1) p.t = Math.min(1, p.t + dt * p.v);
+    else if (p.gate >= 0) p.hold += dt; else p.t2 += dt * p.v * 1.4;
+  }
+  parts = parts.filter((p) => p.gate >= 0 ? p.hold < 1.2 : p.kind === 0 ? p.t < 1 : p.t2 < 1);
+  for (let i = 0; i < heat.length; i++) heat[i] = Math.max(0, heat[i] - dt * 0.6);
+  draw();
+}
+function motion() {
+  cancelAnimationFrame(raf); raf = 0; last = 0;
+  const animate = !table && !mq.matches;
+  $("panel").hidden = false; $("stream").hidden = !animate; $("tablepanel").hidden = !table && !mq.matches ? true : false;
+  $("btable").setAttribute("aria-pressed", String(table || mq.matches)); $("btable").disabled = mq.matches;
+  if (animate) { fit(); raf = requestAnimationFrame(frame); } else { parts = []; renderTable(); }
+}
+function connect() {
+  es = new EventSource("/api/loglight/live");
+  es.onopen = () => { errs = 0; setState(paused ? "" : "live", paused ? "Paused" : "Live"); };
+  es.onerror = () => { errs++; setState("bad", errs > 3 ? "Cannot connect. The Live page allows 4 viewers at a time." : "Reconnecting"); };
+  const on = (name, fn) => es.addEventListener(name, (e) => { try { fn(JSON.parse(e.data)); } catch (err) { /* ignore a malformed message */ } });
+  on("stats", onStats); on("ev", onEv); on("det", onDet); on("inc", onInc);
+}
+$("bpause").onclick = () => { paused = !paused; $("bpause").setAttribute("aria-pressed", String(paused)); $("bpause").textContent = paused ? "Resume" : "Pause";
+  if (es && es.readyState === 1) setState(paused ? "" : "live", paused ? "Paused" : "Live"); };
+$("bonly").onclick = () => { only = !only; $("bonly").setAttribute("aria-pressed", String(only)); draw(); };
+$("btable").onclick = () => { table = !table; motion(); };
+window.addEventListener("resize", () => { if (!$("stream").hidden) fit(); });
+if (mq.addEventListener) mq.addEventListener("change", motion);
+window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { readColors(); draw(); });
+readColors(); motion(); connect(); loadIncidents();
+setInterval(() => { renderTable(); }, 1000);
+setInterval(loadIncidents, 15000);
+</script>
+</body>
+</html>

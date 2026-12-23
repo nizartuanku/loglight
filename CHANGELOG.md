@@ -1,10 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-23
 
-- Docs: Honest limits now says that a log source which cannot be read is not reported and looks like a quiet source.
+### Added
+- **Live page.** A new dashboard page (`/live.html`, **Live** in the header) draws a sample of the event stream as it arrives: each dot is one event travelling from its source to the detection rules; an event that fires a rule stops there, and a correlated incident fills in step by step. Detections and incidents are always shown; events are sampled to at most 30 a second (`-live-rate`, 1 to 60) and the page states the ratio.
+- New endpoint `GET /api/loglight/live` (Server-Sent Events) on the dashboard listener. It carries the time, source name and type, source address, destination port, auth outcome and action only. Log text, raw lines, user names, host names and evidence are never sent on it; a regression test feeds marker strings through each such field and scans the stream.
+- The page works without animation: a **Table** view of the same messages, shown automatically when the operating system asks for reduced motion. No external requests; light and dark themes.
+
+### Notes
+- Up to 4 viewers at a time; a fifth gets HTTP 429. A viewer that falls behind is dropped and never slows ingest.
+- Nothing new is stored. The last 64 sampled events and 32 detections or incidents are held in memory for new viewers.
+- Measured cost of the tap: 0.11 to 0.14 microseconds per event, no allocations (`go test -bench Tap ./live`).
+
 ### Documentation
-- `docs/CONCEPTS.md`: the download commands now point at the `v0.2.6` release tag instead of `releases/latest`. A versioned file name behind `latest` returns 404 as soon as the next release ships; the pinned link and its `SHA256SUMS` keep working.
+- Honest limits now says that a log source which cannot be read is not reported and looks like a quiet source, and describes what the Live page does not show.
+- `docs/CONCEPTS.md`: the download commands point at the release tag of the version they name instead of `releases/latest`. A versioned file name behind `latest` returns 404 as soon as the next release ships; the pinned link and its `SHA256SUMS` keep working.
 
 ## 0.2.6 — 2026-12-02
 

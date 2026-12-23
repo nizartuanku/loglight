@@ -53,6 +53,37 @@ side gets busy, so the picture stays readable. Flow records are **metadata
 only** (who talked to whom, which port, how many bytes) — never packet
 contents.
 
+## Live (v0.3)
+
+Open **Live** in the dashboard header to watch a sample of the event stream as it
+arrives. Each dot is one event travelling from its source to the detection
+rules. An event that makes a rule fire stops at that rule and is highlighted,
+and when the correlator links a scan, a brute force and a successful login from
+one address, the incident card fills in on the right.
+
+It answers two things the findings list cannot show at a glance: whether
+Loglight is receiving anything right now, and what it is reacting to.
+
+- **Sampled, and it says so.** At most 30 events a second are drawn (change it
+  with `-live-rate`, 1 to 60). The page shows "Drawing 1 in N". The counters are
+  exact; detections and incidents are always shown, never sampled.
+- **No log content on this page.** The stream carries the time, the source name
+  and type, the source address, the destination port, the auth outcome and the
+  action. The log text, raw lines, user names, host names and evidence stay on
+  the dashboard, so the page can sit on a wall screen. A test feeds marker
+  strings through every such field and fails if one reaches the stream.
+- **Nothing is stored.** A new viewer gets the last 64 sampled events and the
+  last 32 detections and incidents from memory; a restart clears them.
+- **Works without animation.** The **Table** button shows the same messages as
+  text. If the operating system asks for reduced motion, the table is shown
+  instead of the animation.
+- **Up to 4 viewers.** A fifth gets HTTP 429. A viewer that cannot keep up is
+  dropped and reconnects by itself; it never slows ingest.
+
+Measured on a Xeon E5-2697 v3 (`go test -bench Tap ./live`): 0.11 microseconds
+per event with no viewer and 0.14 with one, no allocations. At 2,000 events a
+second that is about 0.03% of one core.
+
 ## Self-hosted by design
 
 Runs as a single binary or container on your infrastructure. **Your logs never
@@ -74,7 +105,7 @@ docker run -d -p 127.0.0.1:8427:8427 -p 5514:5514/udp -v loglight-data:/data log
 
 Open `http://127.0.0.1:8427`, add a log source (start with a syslog listener or
 tail `/var/log/auth.log`), point your hosts at it, and watch the findings — worst
-first. For the 3D map, add a **NetFlow / IPFIX** source (e.g. UDP `0.0.0.0:2055`),
+first. Open **Live** in the header to see events arrive. For the 3D map, add a **NetFlow / IPFIX** source (e.g. UDP `0.0.0.0:2055`),
 point your router's flow export at it, and open **Network Map** in the header.
 
 ## Free vs paid
@@ -90,6 +121,7 @@ and adds the correlation layer and team features:
 |---|---|---|---|
 | Sources | 1 | 10 | unlimited |
 | Detections (brute, scan, exfil, new-admin, spike, beaconing, new-service) | ✓ | ✓ | ✓ |
+| Live page (sampled event stream, detections as they fire) | ✓ | ✓ | ✓ |
 | Kill-chain correlation | ✓ — full chain needs ≥2 sources | ✓ | ✓ |
 | Custom thresholds · scan-now | — | ✓ | ✓ |
 | Notifications | webhook, syslog | + email/Slack/Telegram | + PagerDuty/MS Teams |
@@ -277,6 +309,12 @@ prints no error: the source stays listed as enabled with 0 open findings.
 Loglight keeps trying, so the source starts working once the path is readable.
 After adding a source, send one line you expect it to catch, for example a few
 failed logins, and check that it shows up.
+
+**The Live page is a sampled view, not a log viewer.** At high volume most events
+are not drawn. A dot shows that an event arrived and was normalised, not that
+every field was understood; the parse rate stays on the dashboard. NetFlow
+sources are drawn per flow record, so they can look busier than log sources at
+the same traffic. Reloading the page shows only the last few seconds.
 
 ## License
 

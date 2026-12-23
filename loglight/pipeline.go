@@ -24,14 +24,30 @@ type Pipeline struct {
 	Disp   *notify.Dispatcher
 	Now    func() time.Time
 	NewID  func(t time.Time) (string, error)
+	// Live, when set, receives a copy of every event, detection and incident
+	// for the dashboard's Live page. It must not block.
+	Live LiveSink
+}
+
+// LiveSink is what the Live page's hub implements.
+type LiveSink interface {
+	Tap(e logingest.Event)
+	Detection(sourceID string, d detect.Detection)
+	Incident(sourceID string, inc correlate.Incident)
 }
 
 // Handle processes one event end-to-end (Path A).
 func (p *Pipeline) Handle(e logingest.Event) {
+	if p.Live != nil {
+		p.Live.Tap(e)
+	}
 	// 1. Run detectors; persist + emit each fired detection.
 	for _, d := range p.Detect.Observe(e) {
 		p.Corr.ObserveDetection(d)
 		p.recordDetection(e.SourceID, d)
+		if p.Live != nil {
+			p.Live.Detection(e.SourceID, d)
+		}
 		// A finding from a sibling product can close a chain by itself.
 		if inc := p.Corr.ObserveSentinelFinding(d); inc != nil {
 			p.recordIncident(e.SourceID, *inc)
@@ -56,6 +72,9 @@ func (p *Pipeline) recordDetection(sourceID string, d detect.Detection) {
 }
 
 func (p *Pipeline) recordIncident(sourceID string, inc correlate.Incident) {
+	if p.Live != nil {
+		p.Live.Incident(sourceID, inc)
+	}
 	var ev []string
 	for _, m := range inc.Members {
 		ev = append(ev, m.At.Format(time.RFC3339)+"  ["+m.Stage+"]  "+m.Note)

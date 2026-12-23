@@ -30,6 +30,7 @@ import (
 	"github.com/nizartuanku/loglight/correlate"
 	"github.com/nizartuanku/loglight/detect"
 	"github.com/nizartuanku/loglight/license"
+	"github.com/nizartuanku/loglight/live"
 	"github.com/nizartuanku/loglight/logingest"
 	"github.com/nizartuanku/loglight/loglight"
 	"github.com/nizartuanku/loglight/notify"
@@ -55,6 +56,7 @@ var loglightTierLimits = map[license.Tier]license.Limits{
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:8427", "dashboard listen address")
+	liveCap := flag.Int("live-rate", live.DefaultCap, "events per second drawn on the Live page (1-60); detections and incidents are always shown")
 	dbPath := flag.String("db", "loglight.db", "SQLite database path")
 	licFile := flag.String("license", "loglight-license.key", "license key file")
 	chf := registerChannelFlags(flag.CommandLine)
@@ -97,7 +99,8 @@ func main() {
 	// Detection + correlation + ingest pipeline (Path A).
 	detEngine := detect.NewEngine(detect.Config{})
 	corr := correlate.New(10*time.Minute, 15*time.Minute)
-	pipeline := &loglight.Pipeline{Detect: detEngine, Corr: corr, Log: logStore, Store: st, Disp: disp}
+	liveHub := live.New(*liveCap)
+	pipeline := &loglight.Pipeline{Detect: detEngine, Corr: corr, Log: logStore, Store: st, Disp: disp, Live: liveHub}
 	ingest := logingest.NewEngine(pipeline.Handle)
 
 	// Backstop Collector (Path B).
@@ -187,7 +190,10 @@ func main() {
 			_ = st.DeleteTarget(modID, name)
 		},
 	}
-	server.ExtraRoutes = console.Register
+	server.ExtraRoutes = func(mux *http.ServeMux) {
+		console.Register(mux)
+		mux.Handle("GET /api/loglight/live", liveHub)
+	}
 
 	if disp != nil {
 		notify.BindScheduler(scheduler, disp) // Path B digests too
@@ -199,6 +205,7 @@ func main() {
 
 	// Prune events/detections older than the active window periodically.
 	go pruneLoop(ctx, logStore)
+	go liveHub.Run(ctx.Done())
 
 	// Flush the traffic graph buffer and prune it by the tier's retention.
 	go graph.RunFlusher(ctx.Done(), 5*time.Second)
