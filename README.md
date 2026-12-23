@@ -271,6 +271,13 @@ some ISP boxes don't — pfSense or MikroTik in front solves it). It's the
 high-signal self-hosted layer for teams that have no SIEM — not a replacement for
 a full SOC at scale.
 
+**A source Loglight cannot read looks like a quiet source in this release.** If
+a log file does not exist or cannot be opened, Loglight raises no finding and
+prints no error: the source stays listed as enabled with 0 open findings.
+Loglight keeps trying, so the source starts working once the path is readable.
+After adding a source, send one line you expect it to catch, for example a few
+failed logins, and check that it shows up.
+
 ## License
 
 Apache-2.0. See [LICENSE.txt](LICENSE.txt).

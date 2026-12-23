@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: Honest limits now says that a log source which cannot be read is not reported and looks like a quiet source.
 ### Documentation
 - `docs/CONCEPTS.md`: the download commands now point at the `v0.2.6` release tag instead of `releases/latest`. A versioned file name behind `latest` returns 404 as soon as the next release ships; the pinned link and its `SHA256SUMS` keep working.
 
