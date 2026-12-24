@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: the README says plainly that the email, Slack, Telegram, PagerDuty and MS Teams channels in the edition table are not in any current build. Webhook, syslog and the SIEM export are.
+
 ## 0.3.0 — 2026-12-23
 
 ### Added
