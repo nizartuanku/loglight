@@ -132,6 +132,8 @@ and adds the correlation layer and team features:
 
 **Email, Slack, Telegram, PagerDuty and MS Teams are not available.** No current Loglight build, free or paid, has a setting for them: every edition sends alerts by webhook and syslog, plus the SIEM export. Do not buy Pro or Team for those channels today.
 
+**Multi-user is not built yet.** No current Loglight build, free or paid, has user accounts, roles or a login: the Team licence lifts the limits above, and whoever can reach the dashboard can use all of it. Keep it on localhost, or put a reverse proxy with authentication in front of it. Do not buy Team for multi-user today.
+
 **Whop sells paid licences only.** Free: github.com/nizartuanku/loglight — this repository is the free edition, Apache-2.0, no time limit; nothing on Whop is free, so try it here first.
 
 Licensing is offline: an expired or absent key simply returns to free limits.
@@ -171,8 +173,10 @@ address Loglight already saw port-scanning is raised as one critical incident
 with the whole chain attached, rather than two alerts you have to join up
 yourself.
 
-A finding on its own stays quiet: the tool that raised it already alerted, and
-repeating it here would be the duplicate-alert problem this exists to remove.
+A high or critical finding with a source address also appears in Loglight on its
+own, as `detect.sentinel_finding`, and goes to Loglight's alert channels if you
+set any. The tool that raised it alerts too, so set the webhook on one of the two
+if you do not want both.
 Findings with no attacker — an expiring certificate, a shadowed firewall rule —
 are ignored for correlation and belong on their own product's dashboard.
 
@@ -311,6 +315,23 @@ prints no error: the source stays listed as enabled with 0 open findings.
 Loglight keeps trying, so the source starts working once the path is readable.
 After adding a source, send one line you expect it to catch, for example a few
 failed logins, and check that it shows up.
+
+**Syslog lines without a time zone are read as UTC in this release.** The classic
+RFC 3164 header (`Dec 29 12:54:22 host app: ...`) carries no zone, and Loglight
+0.3.0 takes that time as UTC. On a host whose clock is not on UTC this has two
+effects, both measured on the 0.3.0 release:
+
+- The kill chain can stay open. A port scan logged with a zone (RFC 5424) and a
+  Decoy trip sent in the default `kv` format end up hours apart, so the critical
+  incident is never raised.
+- West of UTC, a detection made from RFC 3164 lines is already hours old when it
+  arrives. It is missing from the incident list, and the next sweep, within about
+  five minutes, resolves it.
+
+Until this is fixed, start the other Hexward tools with `-syslog-format json`,
+which carries the zone, and send your own logs as RFC 5424 (in rsyslog, the
+`RSYSLOG_SyslogProtocol23Format` template). Running the sending hosts on UTC also
+avoids it.
 
 **The Live page is a sampled view, not a log viewer.** At high volume most events
 are not drawn. A dot shows that an event arrived and was normalised, not that

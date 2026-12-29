@@ -118,8 +118,10 @@ certlight  -syslog loglight.internal:5514 -syslog-network tcp
 
 A canary token tripped by an address Loglight already watched port-scanning becomes one critical
 incident with the whole chain attached, instead of two alerts somebody has to join up by hand. A
-finding arriving on its own stays quiet — the tool that raised it has already alerted, and repeating
-it here would recreate the duplicate-alert problem this exists to remove. Findings with no attacker
+high or critical finding that arrives on its own is listed as well, and goes to Loglight's alert
+channels if you set any, so set the webhook on one of the two tools if you do not want both. In 0.3.0,
+add `-syslog-format json` to the sending tool unless its host runs on UTC; the README's honest limits
+explain why. Findings with no attacker
 behind them, such as an expiring certificate, are ignored for correlation and belong on their own
 product's dashboard. Available on every tier, free included, and there is nothing proprietary about
 the format: any syslog receiver reads it.
