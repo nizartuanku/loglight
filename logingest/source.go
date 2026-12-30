@@ -22,8 +22,9 @@ type Source interface {
 
 // FileSource follows a log file, emitting one Event per new line. It is
 // rotation-safe: if the file is truncated (size shrinks) or replaced (inode
-// changes), it reopens from the start. Existing content at startup is skipped
-// (we tail new lines, like `tail -F`), unless FromStart is set.
+// changes), it reopens from the start, and so does a file that did not exist
+// yet when the source was added. Existing content at startup is skipped (we
+// tail new lines, like `tail -F`), unless FromStart is set.
 type FileSource struct {
 	SourceID  string
 	Path      string
@@ -34,6 +35,21 @@ type FileSource struct {
 	Poll      time.Duration // re-check interval; default 500ms
 
 	Now func() time.Time
+
+	health func(problem string)
+}
+
+func (f *FileSource) setHealth(fn func(string)) { f.health = fn }
+
+func (f *FileSource) say(err error) {
+	if f.health == nil {
+		return
+	}
+	if err != nil {
+		f.health(err.Error())
+		return
+	}
+	f.health("")
 }
 
 func (f *FileSource) ID() string { return f.SourceID }
@@ -61,21 +77,26 @@ func (f *FileSource) Run(ctx context.Context, emit func(Event)) error {
 		reader *bufio.Reader
 		offset int64
 		inode  uint64
+		absent bool // the file was missing: whatever it holds when it appears is new
 	)
-	open := func() {
+	open := func(fromStart bool) {
 		if file != nil {
 			file.Close()
 			file, reader = nil, nil
 		}
 		fh, err := os.Open(f.Path)
 		if err != nil {
+			absent = absent || os.IsNotExist(err)
+			f.say(err)
 			return
 		}
+		f.say(nil)
+		absent = false
 		file = fh
 		reader = bufio.NewReader(fh)
 		if st, err := fh.Stat(); err == nil {
 			inode = inodeOf(st)
-			if f.FromStart {
+			if fromStart {
 				offset = 0
 			} else {
 				offset = st.Size()
@@ -83,7 +104,7 @@ func (f *FileSource) Run(ctx context.Context, emit func(Event)) error {
 			}
 		}
 	}
-	open()
+	open(f.FromStart)
 	defer func() {
 		if file != nil {
 			file.Close()
@@ -99,16 +120,22 @@ func (f *FileSource) Run(ctx context.Context, emit func(Event)) error {
 		case <-tick.C:
 		}
 		if file == nil {
-			open()
+			open(f.FromStart || absent)
 			continue
 		}
 		st, err := os.Stat(f.Path)
 		if err != nil {
+			f.say(err)
 			continue // file gone; wait for it to come back
 		}
 		// Rotation: truncated (smaller) or replaced (different inode).
 		if st.Size() < offset || inodeOf(st) != inode {
-			open()
+			open(true)
+			if file == nil {
+				continue
+			}
+		} else {
+			f.say(nil)
 		}
 		for {
 			line, err := reader.ReadString('\n')

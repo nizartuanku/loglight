@@ -16,6 +16,7 @@ type Console struct {
 	OnSaved   func(s SourceConfig) error // start ingesting + register target
 	OnDelete  func(name string)          // stop ingesting + deregister
 	ParseRate func(name string) float64  // live parse-rate probe (nil → omit)
+	Problem   func(name string) string   // why a source is not being read, "" when it is (nil → omit)
 	Traffic   func() (any, error)        // 3D map snapshot (nil → endpoint absent)
 	Now       func() time.Time
 }
@@ -51,6 +52,7 @@ func (c *Console) now() time.Time {
 type sourceView struct {
 	SourceConfig
 	ParseRate float64 `json:"parse_rate"`
+	Problem   string  `json:"problem,omitempty"` // why this source is not being read
 }
 
 // SourceTypes lists the ingest source kinds the console accepts.
@@ -76,6 +78,9 @@ func (c *Console) handleList(w http.ResponseWriter, r *http.Request) {
 		v := sourceView{SourceConfig: s, ParseRate: 1}
 		if c.ParseRate != nil {
 			v.ParseRate = c.ParseRate(s.Name)
+		}
+		if c.Problem != nil {
+			v.Problem = c.Problem(s.Name)
 		}
 		views = append(views, v)
 	}

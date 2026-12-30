@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.3.2 — 2026-12-30
+
+- **A source that cannot be read is now a finding.** A log file that does not exist or may not be opened, a syslog or NetFlow port that another program holds, a missing container: Loglight listed such a source as enabled with 0 findings. After 10 seconds it now raises the High finding "Source ... is not being read", with the reason, on the dashboard and through your alert channels. The finding closes by itself when the source is read again.
+- **Fixed: a source that stopped stayed stopped.** When a followed container was restarted, or a port was taken when Loglight started, the source was not tried again until Loglight itself was restarted. It is now started again, first after 5 seconds and then at growing intervals of up to a minute. A syslog source whose TCP port is taken keeps receiving on UDP.
+- **Fixed: the first lines of a rotated log file could be lost.** After a rotation Loglight continued at the end of the new file, so lines written before it noticed the change (up to half a second) were skipped. It now reads the new file from the start. The same goes for a log file that is created after the source was added.
+- `GET /api/loglight/sources` has a new field, `problem`: why a source is not being read.
+
 ## 0.3.1 — 2026-12-30
 
 - **Fixed: syslog lines without a time zone (RFC 3164) are read on the host's local clock instead of as UTC.** On a host that is not on UTC they were shifted by the UTC offset. A scan logged as RFC 5424 and a Decoy trip in the default `kv` format then did not join into one critical incident, and west of UTC a detection was resolved at the next sweep.

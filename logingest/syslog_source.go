@@ -19,7 +19,11 @@ type SyslogSource struct {
 	Kind     SourceType // SourceSyslog (default) or SourceWindows
 
 	Now func() time.Time
+
+	health parts
 }
+
+func (s *SyslogSource) setHealth(fn func(string)) { s.health.report = fn }
 
 func (s *SyslogSource) ID() string { return s.SourceID }
 func (s *SyslogSource) Type() SourceType {
@@ -36,27 +40,34 @@ func (s *SyslogSource) now() time.Time {
 	return time.Now()
 }
 
+// Run serves both listeners until ctx ends. A listener that cannot bind (the
+// port is taken) or that breaks is reported and tried again; the other one
+// keeps receiving meanwhile.
 func (s *SyslogSource) Run(ctx context.Context, emit func(Event)) error {
-	errc := make(chan error, 2)
-	started := 0
 	if s.UDPAddr != "" {
-		started++
-		go func() { errc <- s.runUDP(ctx, emit) }()
+		go s.serve(ctx, "udp", func() error { return s.runUDP(ctx, emit) })
 	}
 	if s.TCPAddr != "" {
-		started++
-		go func() { errc <- s.runTCP(ctx, emit) }()
+		go s.serve(ctx, "tcp", func() error { return s.runTCP(ctx, emit) })
 	}
-	if started == 0 {
-		<-ctx.Done()
-		return ctx.Err()
-	}
-	// Return on ctx cancel or the first listener error.
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case err := <-errc:
-		return err
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (s *SyslogSource) serve(ctx context.Context, name string, run func() error) {
+	for {
+		err := run()
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			s.health.set(name, err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(restartFirst):
+		}
 	}
 }
 
@@ -73,6 +84,7 @@ func (s *SyslogSource) runUDP(ctx context.Context, emit func(Event)) error {
 	if err != nil {
 		return err
 	}
+	s.health.set("udp", nil)
 	defer pc.Close()
 	go func() { <-ctx.Done(); pc.Close() }()
 	buf := make([]byte, 64*1024)
@@ -93,6 +105,7 @@ func (s *SyslogSource) runTCP(ctx context.Context, emit func(Event)) error {
 	if err != nil {
 		return err
 	}
+	s.health.set("tcp", nil)
 	defer ln.Close()
 	go func() { <-ctx.Done(); ln.Close() }()
 	for {

@@ -309,12 +309,11 @@ some ISP boxes don't — pfSense or MikroTik in front solves it). It's the
 high-signal self-hosted layer for teams that have no SIEM — not a replacement for
 a full SOC at scale.
 
-**A source Loglight cannot read looks like a quiet source in this release.** If
-a log file does not exist or cannot be opened, Loglight raises no finding and
-prints no error: the source stays listed as enabled with 0 open findings.
-Loglight keeps trying, so the source starts working once the path is readable.
-After adding a source, send one line you expect it to catch, for example a few
-failed logins, and check that it shows up.
+**A source Loglight cannot read is a High finding; a source nobody sends to is
+not.** Loglight knows whether it can open a file, a port or a container. It
+cannot know that a remote host stopped sending. After adding a source, send one
+line you expect it to catch, for example a few failed logins, and check that it
+shows up. Releases up to 0.3.1 did not report an unreadable source at all.
 
 **Syslog lines without a time zone are read on this host's clock.** The classic
 RFC 3164 header (`Dec 29 12:54:22 host app: ...`) carries no zone, so Loglight

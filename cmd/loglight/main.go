@@ -113,6 +113,17 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// A source that stops being read, or is read again, shows at once: on the
+	// dashboard, through the alert channels, and in the service log.
+	module.Problem = ingest.Problem
+	ingest.OnHealth = func(id string) {
+		if p := ingest.Problem(id); p != "" {
+			fmt.Fprintf(os.Stderr, "loglight: source %q is not being read: %s\n", id, p)
+		} else {
+			fmt.Fprintf(os.Stderr, "loglight: source %q is being read again\n", id)
+		}
+		_ = scheduler.ScanNow(ctx, modID)
+	}
 	ingest.Start(ctx)
 
 	// Restore saved sources: start ingesting + register the scheduler target.
@@ -163,6 +174,7 @@ func main() {
 		Store:     logStore,
 		Caps:      func() int { return server.EffectiveLimits().MaxTargets },
 		ParseRate: ingest.ParseRate,
+		Problem:   ingest.Problem,
 		Traffic: func() (any, error) {
 			// Map window follows the tier's retention (free 3d, Pro 30d, ∞ Team).
 			since := time.Time{}

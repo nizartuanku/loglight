@@ -24,7 +24,7 @@ import (
 
 // Version is the Loglight release version, shared by Describe and the
 // SIEM export metadata.
-const Version = "0.3.1"
+const Version = "0.3.2"
 
 // ModuleID is the module id used across findings and the scheduler.
 const ModuleID = "loglight"
@@ -87,6 +87,9 @@ type Collector struct {
 	store    Store
 	now      func() time.Time
 	parseFor func(sourceID string) float64 // live parse-rate probe (nil → skip)
+
+	// Problem says why a source is not being read, "" when it is (nil → skip).
+	Problem func(sourceID string) string
 }
 
 // New builds the collector. parseRate may be nil (no live pipeline, e.g. tests).
@@ -118,7 +121,8 @@ func (c *Collector) ValidateTarget(raw string) (core.Target, error) {
 	return core.Target{Raw: raw, Canonical: name}, nil
 }
 
-// Collect re-emits the source's active detections and a parse-rate finding.
+// Collect re-emits the source's active detections, plus a finding when the
+// source cannot be read or parses poorly.
 func (c *Collector) Collect(ctx context.Context, t core.Target) ([]core.Finding, error) {
 	src, ok, err := c.store.GetSource(t.Canonical)
 	if err != nil {
@@ -142,6 +146,13 @@ func (c *Collector) Collect(ctx context.Context, t core.Target) ([]core.Finding,
 			continue // quiet → let reconcile auto-resolve it
 		}
 		out = append(out, detectionFinding(d))
+	}
+
+	// A source nobody can read is not a quiet source.
+	if c.Problem != nil {
+		if reason := c.Problem(t.Canonical); reason != "" {
+			out = append(out, sourceDownFinding(src, reason))
+		}
 	}
 
 	// Ingest-coverage honesty: a source parsing poorly is surfaced, like
@@ -189,6 +200,18 @@ func detectionFinding(d DetectionRecord) core.Finding {
 		Severity:    sev,
 		Remediation: fix,
 		Evidence:    ev,
+	}
+}
+
+func sourceDownFinding(s SourceConfig, reason string) core.Finding {
+	return core.Finding{
+		Fingerprint: core.Fingerprint(ModuleID, s.Name, "ingest.source_down", ""),
+		Target:      s.Name,
+		Check:       "ingest.source_down",
+		Title:       "Source " + s.Name + " is not being read: " + reason,
+		Severity:    core.SeverityHigh,
+		Remediation: "Nothing from this source reaches the detections until this is fixed. Check that the path, port, unit or container exists and that the account running Loglight may use it. Loglight keeps trying and closes this finding when the source is read again.",
+		Evidence:    map[string]any{"reason": reason, "type": s.Type},
 	}
 }
 

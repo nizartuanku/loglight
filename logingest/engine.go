@@ -3,6 +3,7 @@ package logingest
 import (
 	"context"
 	"sync"
+	"time"
 )
 
 // Engine runs a set of Sources concurrently and delivers every normalized Event
@@ -14,18 +15,27 @@ type Engine struct {
 	state   *engineState
 	handler func(Event)
 
-	mu      sync.Mutex
-	running map[string]context.CancelFunc // sourceID → cancel
-	baseCtx context.Context
+	// OnHealth, when set, is called after a source became unreadable for longer
+	// than the grace period, and again when it is read once more. Ask Problem
+	// for the reason. Set it before adding sources.
+	OnHealth func(sourceID string)
+	// Grace overrides how long a problem may last before it counts (tests).
+	Grace time.Duration
+
+	mu       sync.Mutex
+	running  map[string]context.CancelFunc // sourceID → cancel
+	problems map[string]*problem           // sourceID → why it is not being read
+	baseCtx  context.Context
 }
 
 // NewEngine builds an engine that calls handler for every Event. handler must be
 // fast and safe for concurrent calls (events arrive from many source goroutines).
 func NewEngine(handler func(Event)) *Engine {
 	return &Engine{
-		state:   newEngineState(),
-		handler: handler,
-		running: map[string]context.CancelFunc{},
+		state:    newEngineState(),
+		handler:  handler,
+		running:  map[string]context.CancelFunc{},
+		problems: map[string]*problem{},
 	}
 }
 
@@ -54,6 +64,7 @@ func (e *Engine) Add(s Source) {
 	}
 	if cancel, ok := e.running[s.ID()]; ok {
 		cancel() // replace an existing source of the same id
+		delete(e.problems, s.ID())
 	}
 	ctx, cancel := context.WithCancel(base)
 	e.running[s.ID()] = cancel
@@ -67,7 +78,7 @@ func (e *Engine) Add(s Source) {
 			e.state.record(ev)
 			e.handler(ev)
 		}
-		_ = s.Run(ctx, emit) // a source error just stops that source; others run on
+		e.supervise(ctx, s, emit) // each source fails and recovers on its own
 	}()
 }
 
@@ -78,6 +89,7 @@ func (e *Engine) Remove(id string) {
 		cancel()
 		delete(e.running, id)
 	}
+	delete(e.problems, id)
 	e.mu.Unlock()
 }
 

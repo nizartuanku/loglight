@@ -656,7 +656,8 @@ function renderSources(srcs) {
     return `<div class="finding"><div class="frow">
         <span class="badge low">${esc(s.type)}</span>
         <span class="ftarget">${esc(s.name)}</span>
-        <span class="ftitle">${esc(detail)}${rateNote}</span></div>
+        <span class="ftitle">${esc(detail)}${s.problem ? "" : rateNote}</span></div>
+      ${s.problem ? `<div class="fix" style="color:var(--serious)"><b style="color:inherit">Not being read:</b> ${esc(s.problem)}</div>` : ""}
       <div class="factions"><button class="ghost" onclick="deleteSource('${esc(s.name)}')">Remove</button></div></div>`;
   }).join("");
 }

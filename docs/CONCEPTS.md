@@ -129,10 +129,10 @@ the format: any syslog receiver reads it.
 ## Try it on one source
 
 ```
-curl -LO https://github.com/nizartuanku/loglight/releases/download/v0.3.1/loglight-free-0.3.1-linux-amd64.tar.gz
-curl -LO https://github.com/nizartuanku/loglight/releases/download/v0.3.1/SHA256SUMS
+curl -LO https://github.com/nizartuanku/loglight/releases/download/v0.3.2/loglight-free-0.3.2-linux-amd64.tar.gz
+curl -LO https://github.com/nizartuanku/loglight/releases/download/v0.3.2/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar xzf loglight-free-0.3.1-linux-amd64.tar.gz && cd loglight-0.3.1
+tar xzf loglight-free-0.3.2-linux-amd64.tar.gz && cd loglight-0.3.2
 ./loglight
 ```
 
