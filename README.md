@@ -316,22 +316,13 @@ Loglight keeps trying, so the source starts working once the path is readable.
 After adding a source, send one line you expect it to catch, for example a few
 failed logins, and check that it shows up.
 
-**Syslog lines without a time zone are read as UTC in this release.** The classic
-RFC 3164 header (`Dec 29 12:54:22 host app: ...`) carries no zone, and Loglight
-0.3.0 takes that time as UTC. On a host whose clock is not on UTC this has two
-effects, both measured on the 0.3.0 release:
-
-- The kill chain can stay open. A port scan logged with a zone (RFC 5424) and a
-  Decoy trip sent in the default `kv` format end up hours apart, so the critical
-  incident is never raised.
-- West of UTC, a detection made from RFC 3164 lines is already hours old when it
-  arrives. It is missing from the incident list, and the next sweep, within about
-  five minutes, resolves it.
-
-Until this is fixed, start the other Hexward tools with `-syslog-format json`,
-which carries the zone, and send your own logs as RFC 5424 (in rsyslog, the
-`RSYSLOG_SyslogProtocol23Format` template). Running the sending hosts on UTC also
-avoids it.
+**Syslog lines without a time zone are read on this host's clock.** The classic
+RFC 3164 header (`Dec 29 12:54:22 host app: ...`) carries no zone, so Loglight
+takes it as local time. If a sending host runs in another time zone, its lines
+are shifted by the difference and may not join events from the rest of your
+network. Send those logs as RFC 5424 (in rsyslog, the
+`RSYSLOG_SyslogProtocol23Format` template), use `-syslog-format json` on Hexward
+tools, or run every host on UTC. Releases up to 0.3.0 read such lines as UTC.
 
 **The Live page is a sampled view, not a log viewer.** At high volume most events
 are not drawn. A dot shows that an event arrived and was normalised, not that

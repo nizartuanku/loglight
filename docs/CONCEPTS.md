@@ -119,9 +119,9 @@ certlight  -syslog loglight.internal:5514 -syslog-network tcp
 A canary token tripped by an address Loglight already watched port-scanning becomes one critical
 incident with the whole chain attached, instead of two alerts somebody has to join up by hand. A
 high or critical finding that arrives on its own is listed as well, and goes to Loglight's alert
-channels if you set any, so set the webhook on one of the two tools if you do not want both. In 0.3.0,
-add `-syslog-format json` to the sending tool unless its host runs on UTC; the README's honest limits
-explain why. Findings with no attacker
+channels if you set any, so set the webhook on one of the two tools if you do not want both. Add
+`-syslog-format json` to the sending tool if its host runs in another time zone than Loglight; the
+README's honest limits explain why. Findings with no attacker
 behind them, such as an expiring certificate, are ignored for correlation and belong on their own
 product's dashboard. Available on every tier, free included, and there is nothing proprietary about
 the format: any syslog receiver reads it.
@@ -129,10 +129,10 @@ the format: any syslog receiver reads it.
 ## Try it on one source
 
 ```
-curl -LO https://github.com/nizartuanku/loglight/releases/download/v0.3.0/loglight-free-0.3.0-linux-amd64.tar.gz
-curl -LO https://github.com/nizartuanku/loglight/releases/download/v0.3.0/SHA256SUMS
+curl -LO https://github.com/nizartuanku/loglight/releases/download/v0.3.1/loglight-free-0.3.1-linux-amd64.tar.gz
+curl -LO https://github.com/nizartuanku/loglight/releases/download/v0.3.1/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar xzf loglight-free-0.3.0-linux-amd64.tar.gz && cd loglight-0.3.0
+tar xzf loglight-free-0.3.1-linux-amd64.tar.gz && cd loglight-0.3.1
 ./loglight
 ```
 

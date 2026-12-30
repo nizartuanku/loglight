@@ -81,9 +81,7 @@ func parse3164(rest string, e Event) (Event, bool) {
 	if err != nil {
 		return e, false
 	}
-	// RFC3164 omits the year; assume the year from `now`.
-	ts = ts.AddDate(e.Timestamp.Year(), 0, 0)
-	e.Timestamp = ts
+	e.Timestamp = stamp3164(ts, e.Timestamp)
 	remain := strings.TrimSpace(rest[15:])
 	// remain = "HOST APP[pid]: message"
 	sp := strings.IndexByte(remain, ' ')
@@ -106,6 +104,27 @@ func parse3164(rest string, e Event) (Event, bool) {
 	}
 	e.Parsed = true
 	return e, true
+}
+
+// stamp3164 places an RFC3164 timestamp, which carries neither a year nor a
+// time zone, on the clock of the host that received it: local wall time, in the
+// year that puts it closest to now. Reading it as UTC would shift every such
+// event by the host's UTC offset. The correlator could then no longer join it
+// to events that do carry a zone, and west of UTC the event would already be
+// older than ActiveWindow when it arrived, so its finding would be resolved at
+// the next sweep.
+func stamp3164(ts, now time.Time) time.Time {
+	at := func(year int) time.Time {
+		return time.Date(year, ts.Month(), ts.Day(), ts.Hour(), ts.Minute(), ts.Second(), 0, now.Location())
+	}
+	out := at(now.Year())
+	switch {
+	case out.Sub(now) > 183*24*time.Hour: // a December line read in January
+		out = at(now.Year() - 1)
+	case now.Sub(out) > 183*24*time.Hour: // a January line from a clock slightly ahead
+		out = at(now.Year() + 1)
+	}
+	return out
 }
 
 func dashToEmpty(s string) string {

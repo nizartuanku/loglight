@@ -2,10 +2,14 @@
 
 ## Unreleased
 
-- Docs: Honest limits in the README now says that syslog lines without a time zone (RFC 3164) are read as UTC, what that breaks on a host that is not on UTC, and how to avoid it.
+## 0.3.1 — 2026-12-30
+
+- **Fixed: syslog lines without a time zone (RFC 3164) are read on the host's local clock instead of as UTC.** On a host that is not on UTC they were shifted by the UTC offset. A scan logged as RFC 5424 and a Decoy trip in the default `kv` format then did not join into one critical incident, and west of UTC a detection was resolved at the next sweep.
+- Lines written in December and read in January now get the right year.
+- After the upgrade, events stored by 0.3.0 from such lines keep their old time. Nothing needs to be migrated: detections use the most recent minutes only.
+- Docs: Honest limits explains what still goes wrong when a sending host runs in another time zone, and how to avoid it.
 - Docs: the README and `docs/CONCEPTS.md` no longer say that a finding from another Hexward tool stays quiet on its own. Loglight lists it and sends it to its alert channels.
-- Docs: the README says plainly that multi-user, listed for Team in the edition table, is not in any current build.
-- Docs: the README says plainly that the email, Slack, Telegram, PagerDuty and MS Teams channels in the edition table are not in any current build. Webhook, syslog and the SIEM export are.
+- Docs: the README says plainly that multi-user, and the email, Slack, Telegram, PagerDuty and MS Teams channels in the edition table, are not in any current build. Webhook, syslog and the SIEM export are.
 
 ## 0.3.0 — 2026-12-23
 
