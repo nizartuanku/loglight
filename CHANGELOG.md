@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: the edition table no longer lists custom thresholds for Pro and Team. No build has a setting for them: the detection thresholds are the same in every edition.
+
 ## 0.3.2 — 2026-12-30
 
 - **A source that cannot be read is now a finding.** A log file that does not exist or may not be opened, a syslog or NetFlow port that another program holds, a missing container: Loglight listed such a source as enabled with 0 findings. After 10 seconds it now raises the High finding "Source ... is not being read", with the reason, on the dashboard and through your alert channels. The finding closes by itself when the source is read again.

@@ -123,7 +123,7 @@ and adds the correlation layer and team features:
 | Detections (brute, scan, exfil, new-admin, spike, beaconing, new-service) | ✓ | ✓ | ✓ |
 | Live page (sampled event stream, detections as they fire) | ✓ | ✓ | ✓ |
 | Kill-chain correlation | ✓ — full chain needs ≥2 sources | ✓ | ✓ |
-| Custom thresholds · scan-now | — | ✓ | ✓ |
+| Scan-now | — | ✓ | ✓ |
 | Notifications | webhook, syslog | + email/Slack/Telegram | + PagerDuty/MS Teams |
 | SIEM export (Wazuh, Splunk HEC, syslog JSON/CEF, NDJSON file) | ✓ | ✓ | ✓ |
 | Retention | 3 days | 30 days | unlimited (disk-bound) |
@@ -131,6 +131,8 @@ and adds the correlation layer and team features:
 | Support | community | email | priority |
 
 **Email, Slack, Telegram, PagerDuty and MS Teams are not available.** No current Loglight build, free or paid, has a setting for them: every edition sends alerts by webhook and syslog, plus the SIEM export. Do not buy Pro or Team for those channels today.
+
+**Detection thresholds cannot be changed.** They are fixed in every edition, free or paid, and earlier versions of this table listed custom thresholds for Pro and Team by mistake. The values are in [`detect/detect.go`](detect/detect.go).
 
 **Multi-user is not built yet.** No current Loglight build, free or paid, has user accounts, roles or a login: the Team licence lifts the limits above, and whoever can reach the dashboard can use all of it. Keep it on localhost, or put a reverse proxy with authentication in front of it. Do not buy Team for multi-user today.
 
