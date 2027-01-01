@@ -13,8 +13,8 @@ critical incident, exported exactly as the API returned them. Nothing in
 3-day retention), with AI Assist turned off so this sample shows the
 detection/correlation engine on its own, not a model's narration. The one
 ingest source is a `syslog` listener (`sample-syslog`, UDP) — free tier's
-exact limit. `GET /api/loglight/sources` in
-[`sample-sources.json`](sample-sources.json) shows `"targets":1,"max_targets":1`.
+exact limit: `GET /api/summary` in [`sample-summary.json`](sample-summary.json)
+shows `"targets": 1, "max_targets": 1`.
 The run was made on 1 January 2027 with the released binary.
 
 ## What was sent
