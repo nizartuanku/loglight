@@ -9,12 +9,13 @@ critical incident, exported exactly as the API returned them. Nothing in
 [`sample-incidents.json`](sample-incidents.json) or
 [`sample-summary.json`](sample-summary.json) was hand-edited.
 
-**Source:** a lab instance of Loglight 0.2.2, free edition (1 source,
+**Source:** a lab instance of Loglight 0.3.2, free edition (1 source,
 3-day retention), with AI Assist turned off so this sample shows the
 detection/correlation engine on its own, not a model's narration. The one
 ingest source is a `syslog` listener (`sample-syslog`, UDP) — free tier's
 exact limit. `GET /api/loglight/sources` in
 [`sample-sources.json`](sample-sources.json) shows `"targets":1,"max_targets":1`.
+The run was made on 1 January 2027 with the released binary.
 
 ## What was sent
 

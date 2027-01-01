@@ -4,10 +4,10 @@
             "name": "sample-syslog",
             "type": "syslog",
             "params": {
-                "udp": "127.0.0.1:16514"
+                "udp": "127.0.0.1:15514"
             },
             "enabled": true,
-            "created_at": "2026-10-14T02:08:53.30278853Z",
+            "created_at": "2027-01-01T02:10:25.105860653Z",
             "parse_rate": 1
         }
     ],

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: `docs/samples/` is a new run of release 0.3.2; the old one was made with 0.2.2.
 - Docs: the edition table no longer lists custom thresholds for Pro and Team. No build has a setting for them: the detection thresholds are the same in every edition.
 
 ## 0.3.2 — 2026-12-30
